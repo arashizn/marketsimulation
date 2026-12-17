@@ -4,3 +4,9 @@ data/
 # Python
 __pycache__/
 *.pyc
+
+# 课程报告与本地文件(含个人信息), 不提交
+*.docx
+~$*
+报告截图/
+main (10).tex

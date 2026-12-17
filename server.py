@@ -65,8 +65,14 @@ DEFAULT_ASSETS = [
     ("0883.HK", "中国海洋石油 CNOOC", "stock", "能源", 20),
     ("0857.HK", "中国石油 PetroChina", "stock", "能源", 7),
     ("GOLD", "黄金 Gold (HKD/盎司)", "gold", "商品", 25000),
-    ("TBOND", "国债 T-Bond (票息按年化收益累计)", "bond", "固定收益", 100),
+    ("TBILL3M", "短期国库券 T-Bill 3个月", "bond", "固定收益", 100),
+    ("EFN2Y", "外汇基金债券 EFN 2年期", "bond", "固定收益", 100),
+    ("TBOND", "国债 T-Bond 5年期", "bond", "固定收益", 100),
+    ("GOV10Y", "长期国债 Gov Bond 10年期", "bond", "固定收益", 100),
 ]
+# 债券参数: 年化票息收益 yield, 久期 dur(年, 利率每上升 1% 价格约下降 dur%). 期限越长, 收益越高, 利率风险也越大.
+BOND_PARAMS = {"TBILL3M": (0.025, 0.25), "EFN2Y": (0.032, 1.9), "TBOND": (0.04, 4.5), "GOV10Y": (0.046, 8.0)}
+RATE_VOL = 0.0015  # 基准利率每周变动的标准差 (15bp)
 VOL = {"stock": 0.05, "gold": 0.02, "bond": 0.0}
 
 
@@ -78,7 +84,9 @@ class ApiError(Exception):
 def new_state():
     S = dict(
         config=copy.deepcopy(DEFAULT_CONFIG), admin_password="admin",
-        assets=[dict(id=i, name=n, type=t, sector=s, base=b, enabled=True) for i, n, t, s, b in DEFAULT_ASSETS],
+        assets=[dict(id=i, name=n, type=t, sector=s, base=b, enabled=True,
+                     **({"yield": BOND_PARAMS[i][0], "dur": BOND_PARAMS[i][1]} if i in BOND_PARAMS else {}))
+                for i, n, t, s, b in DEFAULT_ASSETS],
         prices={}, teams={}, loans=[], week=1, finished=False, seq=0, deadline=None, shocks=[], offers=[],
         events=[],  # 老师每周发布的事件卡 {week, text}
     )
@@ -87,8 +95,9 @@ def new_state():
 
 
 # ----------------------------------------------------------------- 存储层
-# 设置环境变量 DATABASE_URL 时使用 PostgreSQL(整个状态存为一行 JSONB), 否则使用 data/ 下的 JSON 文件.
+# 存储后端(按优先级): DATABASE_URL -> PostgreSQL; STORAGE=json -> data/ 下的 JSON 文件; 默认 -> SQLite (data/market.db).
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
+SQLITE_FILE = os.environ.get("SQLITE_FILE") or os.path.join(DATA_DIR, "market.db")
 
 
 class FileStore:
@@ -116,6 +125,35 @@ class FileStore:
 
     def exists(self, key):
         return os.path.exists(STATE_FILE if key == "main" else UNDO_FILE)
+
+
+class SqliteStore:
+    """SQLite 版(默认): 表 app_state(id, data JSON 文本, updated_at). 标准库自带, 无需额外安装."""
+
+    def __init__(self, path):
+        import sqlite3
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        self.desc = f"SQLite {path}"
+        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)  # 访问已由 LOCK 串行化
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        self.conn.execute("CREATE TABLE IF NOT EXISTS app_state (id TEXT PRIMARY KEY, data TEXT NOT NULL, "
+                          "updated_at TEXT NOT NULL DEFAULT (datetime('now')))")
+
+    def read(self, key):
+        row = self.conn.execute("SELECT data FROM app_state WHERE id = ?", (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def write(self, key, state):
+        self.conn.execute("INSERT INTO app_state (id, data, updated_at) VALUES (?, ?, datetime('now')) "
+                          "ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                          (key, json.dumps(state, ensure_ascii=False)))
+
+    def delete(self, key):
+        self.conn.execute("DELETE FROM app_state WHERE id = ?", (key,))
+
+    def exists(self, key):
+        return self.conn.execute("SELECT 1 FROM app_state WHERE id = ?", (key,)).fetchone() is not None
 
 
 class PgStore:
@@ -169,20 +207,48 @@ class PgStore:
         return self.read(key) is not None
 
 
-STORE = PgStore(DATABASE_URL) if DATABASE_URL else FileStore()
+if DATABASE_URL:
+    STORE = PgStore(DATABASE_URL)
+elif os.environ.get("STORAGE", "").lower() == "json":
+    STORE = FileStore()
+else:
+    STORE = SqliteStore(SQLITE_FILE)
 
 
 def save():
     STORE.write("main", S)
 
 
+def migrate_bonds(st):
+    """旧数据: 补充新增的国债品种, 并给已有债券补上久期/收益参数(已结算周的价格不变)."""
+    have = {a["id"] for a in st["assets"]}
+    for i, n, t, sec, b in DEFAULT_ASSETS:
+        if t == "bond" and i not in have:
+            st["assets"].append(dict(id=i, name=n, type=t, sector=sec, base=b, enabled=True,
+                                     **{"yield": BOND_PARAMS[i][0], "dur": BOND_PARAMS[i][1]}))
+    for a in st["assets"]:
+        if a["id"] == "TBOND" and a["name"] == "国债 T-Bond (票息按年化收益累计)":
+            a["name"] = "国债 T-Bond 5年期"
+    if st.get("rates") is None:
+        gen_rates(st, random.Random(7), from_week=st["week"])
+    for a in st["assets"]:
+        if a["type"] == "bond" and "dur" not in a:
+            a["dur"] = BOND_PARAMS.get(a["id"], (None, 0.0))[1]
+            for w in range(st["week"] + 1, st["config"]["total_weeks"] + 1):  # 未来周重新按利率路径计价
+                st["prices"].get(str(w), {}).pop(a["id"], None)
+    ensure_bond(st)
+
+
 def load():
     st = STORE.read("main")
-    if st is None and DATABASE_URL and os.path.exists(STATE_FILE):  # 数据库为空: 导入旧的 state.json
+    if st is None and not isinstance(STORE, FileStore) and os.path.exists(STATE_FILE):  # 数据库为空: 导入旧的 state.json
         with open(STATE_FILE, encoding="utf-8") as f:
             st = json.load(f)
         STORE.write("main", st)
         print("已把 data/state.json 导入数据库")
+        if os.path.exists(UNDO_FILE):
+            with open(UNDO_FILE, encoding="utf-8") as f:
+                STORE.write("undo", json.load(f))
     if st is not None:
         for k, v in DEFAULT_CONFIG.items():
             st["config"].setdefault(k, v)
@@ -190,6 +256,7 @@ def load():
         st.setdefault("deadline", None)
         st.setdefault("shocks", [])
         st.setdefault("offers", [])
+        migrate_bonds(st)
         for t in st["teams"].values():
             t.setdefault("acct_classes", {})
             t.setdefault("accounting", {})
@@ -208,14 +275,41 @@ def amap():
 
 
 # ----------------------------------------------------------------- 价格
+def bond_yield(st, a):
+    return a["yield"] if a.get("yield") is not None else st["config"]["bond_yield"]
+
+
+def bond_accrual(st, a, w):
+    """只含票息累计的价格(不含利率变动), 用于会计上的利息收入."""
+    return a["base"] * (1 + bond_yield(st, a) / 52) ** w
+
+
 def ensure_bond(st):
+    """债券价格 = 票息累计 x (1 - 久期 x 累计利率变动). st["rates"][w] 为第 w 周相对基准的累计利率变动."""
     c = st["config"]
+    rates = st.get("rates") or []
     for a in st["assets"]:
         if a["type"] == "bond":
+            dur = a.get("dur") or 0
             for w in range(0, c["total_weeks"] + 1):
                 p = st["prices"].setdefault(str(w), {})
                 if a["id"] not in p:
-                    p[a["id"]] = round(a["base"] * (1 + c["bond_yield"] / 52) ** w, 4)
+                    dr = rates[w] if w < len(rates) else 0.0
+                    p[a["id"]] = round(bond_accrual(st, a, w) * max(0.3, 1 - dur * dr), 4)
+
+
+def gen_rates(st, rnd, from_week=0):
+    n = st["config"]["total_weeks"]
+    old = st.get("rates") or []
+    cum, out = 0.0, []
+    for w in range(0, n + 1):
+        if w <= from_week:
+            out.append(old[w] if w < len(old) else 0.0)
+            cum = out[-1]
+        else:
+            cum += rnd.gauss(0, RATE_VOL)
+            out.append(cum)
+    st["rates"] = out
 
 
 def generate_prices(st, seed=None):
@@ -223,6 +317,7 @@ def generate_prices(st, seed=None):
     n = st["config"]["total_weeks"]
     st["prices"] = {}
     cur = {a["id"]: float(a["base"]) for a in st["assets"]}
+    gen_rates(st, rnd)
     for w in range(0, n + 1):
         market = rnd.gauss(0.002, 0.025)
         row = {}
@@ -837,6 +932,14 @@ def a_asset_save(sess, b):
     a.update(name=str(b.get("name") or aid), type=b["type"], sector=str(b.get("sector") or ""),
              base=base, enabled=bool(b.get("enabled", True)), symbol=str(b.get("symbol") or "").strip()[:30],
              ccy="USD" if b.get("ccy") == "USD" else "HKD")
+    if b["type"] == "bond":
+        for k, lo, hi in (("yield", 0.0, 0.5), ("dur", 0.0, 30.0)):
+            if str(b.get(k, "")).strip() != "":
+                a[k] = num(b, k, lo, hi)
+        a.setdefault("yield", S["config"]["bond_yield"])
+        a.setdefault("dur", 0.0)
+        for w in range(S["week"], S["config"]["total_weeks"] + 1):  # 参数变了, 重算未结算周的价格
+            S["prices"].get(str(w), {}).pop(aid, None)
     ensure_bond(S)
     return {}
 
@@ -1228,8 +1331,11 @@ CLASS_ACC = dict(FVTPL="交易性金融资产", FVOCI="FVOCI金融资产", AC="�
 ALLOW_ACC = dict(AC="金融资产减值准备", INVENTORY="存货跌价准备")
 PL_ACCS = ("利息收入", "投资收益", "公允价值变动损益", "交易费用", "利息费用", "信用减值损失",
            "资产减值损失", "强制清算损失", "债务核销利得")
-CLASS_NAMES = dict(FVTPL="FVTPL 交易性(公允价值变动计入损益)", FVOCI="FVOCI 可供出售/持有待售(变动计入其他综合收益)",
-                   AC="AC 摊余成本/持有至到期", INVENTORY="INVENTORY 存货(成本与可变现净值孰低)")
+CLASS_NAMES = dict(
+    FVTPL="FVTPL 交易性/持有交易(HFT) — 公允价值计量, 变动计入损益",
+    FVOCI="FVOCI 持有待售/可供出售(AFS) — 公允价值计量, 变动计入其他综合收益(债券利息仍计入损益)",
+    AC="AC 持有至到期(HTM) — 摊余成本计量, 按票息确认利息, 不确认市价波动",
+    INVENTORY="INVENTORY 存货(成本与可变现净值孰低)")
 
 
 def allowed_accounting_classes(a):
@@ -1301,10 +1407,12 @@ def generate_accounting(t, week, decisions):
 
     # 2 AC 债券摊销(价格按票息累计 -> 利息收入)
     for aid, p in pos.items():
-        if p["qty"] > 0 and p["cls"] == "AC" and am.get(aid, {}).get("type") == "bond":
-            d = p["qty"] * (P(aid) - price_at(S, aid, w - 1))
-            p["cost"] += d
-            je(f"{nm(aid)} 摊余成本摊销确认利息", [(CLASS_ACC["AC"], d), ("利息收入", -d)], aid)
+        a = am.get(aid, {})
+        if p["qty"] > 0 and a.get("type") == "bond":
+            d = p["qty"] * (bond_accrual(S, a, w) - bond_accrual(S, a, w - 1))
+            p["cost"] += d  # 票息计入成本, 之后的差额才是市场利率造成的公允价值变动
+            tag = {"AC": "摊余成本摊销确认利息", "FVOCI": "应计利息确认(利息计入损益, 价差计入OCI)"}.get(p["cls"], "应计利息确认")
+            je(f"{nm(aid)} {tag}", [(CLASS_ACC[p["cls"]], d), ("利息收入", -d)], aid)
 
     # 3 贷款发放 / 借入
     loans = [l for l in S["loans"] if l["status"] in ("active", "repaid", "defaulted") and t["id"] in (l["lender"], l["borrower"])]
@@ -1340,6 +1448,9 @@ def generate_accounting(t, week, decisions):
             L += [(acc, -(cp + fp)), ("其他综合收益", fp + rp, "处置转出")]
         else:
             L += [(acc, -cp), (ALLOW_ACC[cls], ap)]
+        if cls == "AC" and am.get(aid, {}).get("type") == "bond" and not forced:
+            warnings.append(f"{nm(aid)}: 提前出售了分类为持有至到期(AC)的债券。旧准则下会触发“污染”规则(其余HTM需重分类为AFS); "
+                            f"新准则下说明业务模式不再是“持有以收取合同现金流”, 请在说明里解释出售原因(如信用恶化、临近到期)")
         je(f"{label} {nm(aid)} {q:,.0f} 股 @ {price:,.2f} ({cls})", plugged(L, "投资收益"), aid)
         p["qty"] -= q
         for k, v in (("cost", cp), ("fv", fp), ("allow", ap), ("rec", rp)):
@@ -1418,8 +1529,13 @@ def generate_accounting(t, week, decisions):
             else:
                 je(f"{nm(aid)} 公允价值变动(计入其他综合收益)", [(CLASS_ACC["FVOCI"], d), ("其他综合收益", -d, "公允价值变动")], aid)
             p["fv"] = target
-        elif p["cls"] == "AC" and am.get(aid, {}).get("type") != "bond":
-            warnings.append(f"{nm(aid)}: 按摊余成本计量, 不确认市价变动(与系统净资产会有差异)")
+        elif p["cls"] == "AC":
+            gap = p["qty"] * P(aid) - (p["cost"] - p["allow"])
+            if am.get(aid, {}).get("type") != "bond":
+                warnings.append(f"{nm(aid)}: 按摊余成本计量, 不确认市价变动(与系统净资产会有差异)")
+            elif abs(gap) >= 1:
+                warnings.append(f"{nm(aid)}: 持有至到期(摊余成本)不确认市场利率造成的价格波动(账面含资本化的交易费用), 账面价值与市价相差 {gap:+,.0f}"
+                                f"(披露: 公允价值{'高于' if gap > 0 else '低于'}账面), 与系统净资产会有差异")
 
     # 10 学生的减值判断 (先收集表单上下文, 再处理)
     ctx_assets = []

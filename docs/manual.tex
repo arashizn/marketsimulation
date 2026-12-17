@@ -1,0 +1,1851 @@
+% \documentclass[12pt,a4paper]{ctexart}
+
+% \usepackage{geometry}
+% \usepackage{amsmath,amssymb}
+% \usepackage{booktabs}
+% \usepackage{longtable}
+% \usepackage{array}
+% \usepackage{hyperref}
+% \usepackage{xcolor}
+% \usepackage{enumitem}
+% \usepackage{fancyhdr}
+% \usepackage{graphicx}
+
+% \geometry{left=2.5cm,right=2.5cm,top=2.4cm,bottom=2.4cm}
+% \hypersetup{
+%     colorlinks=true,
+%     linkcolor=blue,
+%     urlcolor=blue,
+%     citecolor=blue
+% }
+
+% \pagestyle{fancy}
+% \fancyhf{}
+% \lhead{\today}
+% \rhead{Market Simulation}
+% \cfoot{\thepage}
+
+% \setlength{\parindent}{2em}
+% \setlength{\parskip}{0.4em}
+
+% \title{\Huge 投资银行市场仿真平台\\[0.5em]
+% \Large Market Simulation Platform}
+% \author{Course Simulation Manual}
+% \date{\today}
+
+% \begin{document}
+
+% \begin{titlepage}
+%     \centering
+%     \vspace*{2.5cm}
+%     {\Huge\bfseries 投资银行市场仿真平台\par}
+%     \vspace{0.5cm}
+%     {\LARGE Market Simulation Platform\par}
+%     \vspace{1.5cm}
+%     {\Large 网站使用说明与仿真规则\par}
+%     \vspace{2.5cm}
+%     {\large Course Simulation Manual\par}
+%     \vfill
+%     % 如果有校徽或课程 logo，可取消下一行注释并替换图片文件名
+%     % \includegraphics[width=0.25\textwidth]{logo.png}
+%     \vfill
+%     {\large \today\par}
+% \end{titlepage}
+
+% \tableofcontents
+% \newpage
+
+% \section{项目概述}
+
+% 本项目是一个面向课堂教学的投资银行市场仿真平台。每个学生小组被设定为一家投资银行或资产管理机构。每组拥有一笔初始资金，并在若干个交易周期内进行资产配置、股票投资、黄金投资、国债投资以及小组之间的同业拆借。
+
+% 平台的目标不是单纯模拟股票交易，而是通过接近真实市场的机制帮助学生理解以下内容：
+
+% \begin{itemize}
+%     \item 资产配置与投资组合管理；
+%     \item 风险与收益之间的关系；
+%     \item 现金流与流动性管理；
+%     \item 借贷利率、信用风险和违约风险；
+%     \item 市场波动对投资决策的影响；
+%     \item 团队协作、投资报告与策略复盘。
+% \end{itemize}
+
+% 本平台由两个核心文件构成：
+
+% \begin{itemize}
+%     \item \texttt{index.html}：前端页面，负责用户登录、交易、借贷、报告提交、排行榜展示等功能；
+%     \item \texttt{server.py}：后端服务器，负责账户管理、价格管理、交易撮合、借贷结算、评分计算和数据保存。
+% \end{itemize}
+
+% 平台不依赖复杂数据库，数据默认保存在本地的 \texttt{data/state.json} 文件中。
+
+% \section{运行环境与启动方式}
+
+% \subsection{文件结构}
+
+% 建议将平台文件放在同一个文件夹下：
+
+% \begin{verbatim}
+% market_simulation/
+%     index.html
+%     server.py
+%     data/
+%         state.json
+%         undo.json
+% \end{verbatim}
+
+% 其中，\texttt{data/} 文件夹会在第一次运行时自动创建。
+
+% \subsection{运行方式}
+
+% 在终端进入项目目录后，执行：
+
+% \begin{verbatim}
+% python server.py
+% \end{verbatim}
+
+% 如果希望指定端口，例如使用 8000 端口，可以执行：
+
+% \begin{verbatim}
+% python server.py 8000
+% \end{verbatim}
+
+% 启动后，终端会显示类似信息：
+
+% \begin{verbatim}
+% Market Simulation 已启动
+%   本机:   http://localhost:8000
+%   局域网: http://192.168.x.x:8000  (学生用这个地址)
+%   管理员密码: admin
+% \end{verbatim}
+
+% 教师或管理员可以使用本机地址访问，学生可以使用局域网地址访问。
+
+% \section{用户角色}
+
+% 平台包含两类用户角色：
+
+% \begin{enumerate}
+%     \item 管理员或教师；
+%     \item 小组成员。
+% \end{enumerate}
+
+% \subsection{管理员}
+
+% 管理员主要负责创建小组、设置规则、管理资产池、录入价格、发布事件卡、进行每周结算、查看排行榜以及给投资报告评分。
+
+% 管理员默认密码为：
+
+% \begin{verbatim}
+% admin
+% \end{verbatim}
+
+% 该密码可以在后台规则设置页面中修改。
+
+% \subsection{小组成员}
+
+% 每个小组代表一家投资银行。学生通过小组口令和姓名登录。若平台规则允许自助加入，则学生第一次使用小组口令登录时，姓名会自动加入该小组成员名单。
+
+% 小组成员可以执行以下操作：
+
+% \begin{itemize}
+%     \item 查看本组资产负债情况；
+%     \item 查看可投资资产和历史价格；
+%     \item 提交买入或卖出订单；
+%     \item 向其他小组发起借款或放款申请；
+%     \item 接受或拒绝其他小组的借贷申请；
+%     \item 提交每周投资报告；
+%     \item 查看排行榜和本组表现。
+% \end{itemize}
+
+% \section{管理员使用说明}
+
+% \subsection{管理员登录}
+
+% 进入网站后，在管理员登录区域输入管理员密码。默认密码为：
+
+% \begin{verbatim}
+% admin
+% \end{verbatim}
+
+% 登录成功后，管理员可以看到以下功能页面：
+
+% \begin{itemize}
+%     \item 总览/结算；
+%     \item 小组管理；
+%     \item 资产与价格；
+%     \item 规则设置；
+%     \item 报告与事件；
+%     \item 排行榜。
+% \end{itemize}
+
+% \subsection{创建小组}
+
+% 管理员可以在“小组管理”页面创建小组。平台支持两种方式：
+
+% \begin{enumerate}
+%     \item 批量创建小组；
+%     \item 手动新增单个小组。
+% \end{enumerate}
+
+% 批量创建时，系统会自动生成小组名称和随机小组口令。学生使用对应口令登录即可进入小组账户。
+
+% 每个小组包含以下信息：
+
+% \begin{itemize}
+%     \item 小组名称；
+%     \item 小组登录口令；
+%     \item 成员名单；
+%     \item 初始现金；
+%     \item 当前持仓；
+%     \item 订单记录；
+%     \item 借贷记录；
+%     \item 投资报告；
+%     \item 历史净资产。
+% \end{itemize}
+
+% \subsection{小组成员管理}
+
+% 管理员可以编辑每个小组的成员名单。成员名单使用逗号分隔。例如：
+
+% \begin{verbatim}
+% Alice, Bob, Charlie
+% \end{verbatim}
+
+% 若开启“允许学生自助加入小组”，则学生只要输入正确的小组口令，即可自动加入该小组。
+
+% 若关闭该功能，则只有成员名单中的学生可以登录对应小组。
+
+% \subsection{资产与价格管理}
+
+% 管理员可以在“资产与价格”页面管理可交易资产和价格数据。
+
+% 平台默认包含以下类型资产：
+
+% \begin{itemize}
+%     \item 港股股票；
+%     \item 黄金；
+%     \item 国债。
+% \end{itemize}
+
+% 价格管理支持三种方式：
+
+% \begin{enumerate}
+%     \item 手动编辑某一周价格；
+%     \item 导入 CSV 价格文件；
+%     \item 生成演示用随机价格。
+% \end{enumerate}
+
+% CSV 文件格式如下：
+
+% \begin{verbatim}
+% week,0700.HK,9988.HK,GOLD
+% 0,520,120,25000
+% 1,530,118,25200
+% 2,515,125,24950
+% \end{verbatim}
+
+% 其中第一列为周次，后续列为资产代码。
+
+% \subsection{发布事件卡}
+
+% 管理员可以在“报告与事件”页面发布每周事件卡。例如：
+
+% \begin{itemize}
+%     \item 美联储宣布加息 25 个基点；
+%     \item 港股科技板块出现大幅波动；
+%     \item 国际金价因避险情绪上升；
+%     \item 中国内地出台消费刺激政策。
+% \end{itemize}
+
+% 事件卡主要用于引导学生进行宏观分析和投资报告写作。事件卡本身不会自动改变价格，除非管理员手动修改对应资产价格。
+
+% \subsection{每周结算}
+
+% 管理员在“总览/结算”页面点击“结算本周”后，系统会执行以下流程：
+
+% \begin{enumerate}
+%     \item 检查当前周所有启用资产是否已有价格；
+%     \item 给各组现金账户计入现金利息；
+%     \item 执行本周卖出订单；
+%     \item 处理到期贷款还本付息；
+%     \item 执行本周买入订单；
+%     \item 更新每组净资产、持仓、市值和收益率；
+%     \item 更新排行榜；
+%     \item 进入下一周。
+% \end{enumerate}
+
+% 如果结算后发现错误，管理员可以点击“撤销上次结算”。系统会从 \texttt{data/undo.json} 恢复到上一次结算前的状态。
+
+% \section{小组成员使用说明}
+
+% \subsection{小组登录}
+
+% 学生在登录页面输入：
+
+% \begin{itemize}
+%     \item 小组口令；
+%     \item 自己的姓名。
+% \end{itemize}
+
+% 登录后即可进入本组账户。
+
+% \subsection{总览页面}
+
+% 总览页面展示本组当前状态，包括：
+
+% \begin{itemize}
+%     \item 净资产；
+%     \item 累计收益率；
+%     \item 当前现金；
+%     \item 应收贷款；
+%     \item 应付贷款；
+%     \item 资产配置比例；
+%     \item 净资产走势图；
+%     \item 当前持仓明细。
+% \end{itemize}
+
+% 小组净资产的计算公式为：
+
+% \[
+% \text{净资产} = \text{现金} + \text{股票市值} + \text{黄金市值} + \text{国债市值} + \text{应收贷款} - \text{应付贷款}
+% \]
+
+% 累计收益率为：
+
+% \[
+% \text{累计收益率} = \frac{\text{当前净资产}}{\text{初始净资产}} - 1
+% \]
+
+% \subsection{交易页面}
+
+% 小组可以在交易页面提交买入或卖出订单。平台采用每周一次结算的机制。
+
+% 学生在第 \(t\) 周提交订单后，订单不会立即成交，而是在管理员结算第 \(t\) 周时按照第 \(t\) 周价格成交。
+
+% 交易规则如下：
+
+% \begin{itemize}
+%     \item 支持买入和卖出；
+%     \item 不允许卖空；
+%     \item 卖出数量不能超过当前持仓；
+%     \item 买入金额不能超过可用现金；
+%     \item 每笔交易收取手续费；
+%     \item 本周未结算前可以撤销待执行订单。
+% \end{itemize}
+
+% 交易成本计算为：
+
+% \[
+% \text{买入成本} = \text{成交价格} \times \text{数量} + \text{手续费}
+% \]
+
+% \[
+% \text{卖出收入} = \text{成交价格} \times \text{数量} - \text{手续费}
+% \]
+
+% 手续费为：
+
+% \[
+% \text{手续费} = \text{成交金额} \times \text{交易费率}
+% \]
+
+% 默认交易费率为 \(0.1\%\)。
+
+% \subsection{同业拆借页面}
+
+% 小组之间可以进行借贷。借贷需要双方确认后才会生效。
+
+% 借贷申请包含以下字段：
+
+% \begin{itemize}
+%     \item 借款方；
+%     \item 出借方；
+%     \item 本金；
+%     \item 年化利率；
+%     \item 期限；
+%     \item 起始周；
+%     \item 到期周。
+% \end{itemize}
+
+% 利息计算公式为：
+
+% \[
+% \text{利息} = \text{本金} \times \text{年化利率} \times \frac{\text{期限周数}}{52}
+% \]
+
+% 到期应还金额为：
+
+% \[
+% \text{到期应还金额} = \text{本金} + \text{利息}
+% \]
+
+% \subsection{投资报告页面}
+
+% 每组每周需要提交投资报告。建议内容包括：
+
+% \begin{itemize}
+%     \item 本周投资逻辑；
+%     \item 宏观和行业判断；
+%     \item 买入或卖出的原因；
+%     \item 投资组合风险；
+%     \item 下周投资计划。
+% \end{itemize}
+
+% 教师可以在后台对报告进行评分，报告得分会计入最终综合评分。
+
+% \section{仿真基础规则}
+
+% \subsection{游戏周期}
+
+% 默认游戏周期为 8 周。管理员可以在规则设置中修改总周数。
+
+% \subsection{初始资金}
+
+% 每个小组默认初始资金为：
+
+% \[
+% 100,000,000 \text{ HKD}
+% \]
+
+% 即港币一亿元。
+
+% \subsection{计价货币}
+
+% 所有资产和账户均以港币计价。黄金也在系统内以港币每盎司价格表示。
+
+% \subsection{默认资产池}
+
+% 平台默认资产池如下表所示。
+
+% \begin{longtable}{llll}
+% \toprule
+% 代码 & 名称 & 类型 & 行业 \\
+% \midrule
+% 0005.HK & 汇丰控股 HSBC & 股票 & 金融 \\
+% 1299.HK & 友邦保险 AIA & 股票 & 金融 \\
+% 0388.HK & 香港交易所 HKEX & 股票 & 金融 \\
+% 2318.HK & 中国平安 Ping An & 股票 & 金融 \\
+% 0700.HK & 腾讯控股 Tencent & 股票 & 科技 \\
+% 9988.HK & 阿里巴巴 Alibaba & 股票 & 科技 \\
+% 3690.HK & 美团 Meituan & 股票 & 科技 \\
+% 1810.HK & 小米集团 Xiaomi & 股票 & 科技 \\
+% 9618.HK & 京东集团 JD & 股票 & 科技 \\
+% 9999.HK & 网易 NetEase & 股票 & 科技 \\
+% 0001.HK & 长和 CK Hutchison & 股票 & 地产公用 \\
+% 0002.HK & 中电控股 CLP & 股票 & 地产公用 \\
+% 0823.HK & 领展房产基金 Link REIT & 股票 & 地产公用 \\
+% 0016.HK & 新鸿基地产 SHKP & 股票 & 地产公用 \\
+% 1876.HK & 百威亚太 Budweiser APAC & 股票 & 消费医药 \\
+% 2269.HK & 药明生物 WuXi Bio & 股票 & 消费医药 \\
+% 2020.HK & 安踏体育 ANTA & 股票 & 消费医药 \\
+% 0291.HK & 华润啤酒 CR Beer & 股票 & 消费医药 \\
+% 0883.HK & 中国海洋石油 CNOOC & 股票 & 能源 \\
+% 0857.HK & 中国石油 PetroChina & 股票 & 能源 \\
+% GOLD & 黄金 Gold & 黄金 & 商品 \\
+% TBOND & 国债 T-Bond & 国债 & 固定收益 \\
+% \bottomrule
+% \end{longtable}
+
+% 管理员可以新增、修改、启用或停用资产。
+
+% \section{投资限制规则}
+
+% 为避免小组进行过度投机，系统设置了投资限制。默认限制如下：
+
+% \begin{table}[h]
+% \centering
+% \begin{tabular}{lll}
+% \toprule
+% 限制项目 & 默认值 & 说明 \\
+% \midrule
+% 单只股票上限 & 30\% & 任意单只股票市值不得超过净资产的 30\% \\
+% 股票总仓位上限 & 80\% & 全部股票市值不得超过净资产的 80\% \\
+% 黄金上限 & 40\% & 黄金市值不得超过净资产的 40\% \\
+% 国债上限 & 70\% & 国债市值不得超过净资产的 70\% \\
+% 最低现金比例 & 5\% & 现金不得低于净资产的 5\% \\
+% \bottomrule
+% \end{tabular}
+% \caption{默认投资限制}
+% \end{table}
+
+% 如果订单执行后违反上述限制，系统会拒绝该订单。
+
+% \section{现金和国债规则}
+
+% \subsection{现金利息}
+
+% 未投资现金会获得现金利息。默认现金年化利率为：
+
+% \[
+% 1\%
+% \]
+
+% 每周现金利息为：
+
+% \[
+% \text{现金利息} = \text{现金余额} \times \frac{\text{现金年化利率}}{52}
+% \]
+
+% \subsection{国债收益}
+
+% 平台中的国债为固定收益资产，默认年化收益率为：
+
+% \[
+% 4\%
+% \]
+
+% 国债价格按周累计：
+
+% \[
+% P_t = P_0 \left(1 + \frac{r}{52}\right)^t
+% \]
+
+% 其中 \(P_0\) 为初始价格，\(r\) 为国债年化收益率，\(t\) 为周数。
+
+% \section{借贷规则}
+
+% \subsection{借贷基本机制}
+
+% 小组可以互相借款或放款。借贷必须由一方发起，另一方接受后才生效。
+
+% 如果某个贷款申请在当周结算前没有被接受，则该申请会在结算时过期。
+
+% \subsection{默认借贷参数}
+
+% \begin{table}[h]
+% \centering
+% \begin{tabular}{lll}
+% \toprule
+% 项目 & 默认值 & 说明 \\
+% \midrule
+% 可选期限 & 1、2、4 周 & 管理员可修改 \\
+% 最低年化利率 & 1\% & 借贷利率下限 \\
+% 最高年化利率 & 20\% & 借贷利率上限 \\
+% 总负债上限 & 净资产 50\% & 借款方总负债限制 \\
+% 单一对手方上限 & 出借方净资产 20\% & 控制集中信用风险 \\
+% 总放贷上限 & 出借方净资产 50\% & 控制流动性风险 \\
+% 强制清算罚金 & 2\% & 现金不足时强制卖出资产的额外成本 \\
+% \bottomrule
+% \end{tabular}
+% \caption{默认借贷规则}
+% \end{table}
+
+% \subsection{贷款生效}
+
+% 贷款被接受后，系统立即执行资金划转：
+
+% \[
+% \text{出借方现金} = \text{出借方现金} - \text{本金}
+% \]
+
+% \[
+% \text{借款方现金} = \text{借款方现金} + \text{本金}
+% \]
+
+% 贷款状态变为 active，并记录起始周和到期周。
+
+% \subsection{贷款到期}
+
+% 贷款到期时，系统自动要求借款方还本付息：
+
+% \[
+% \text{应还金额} = \text{本金} \times \left(1 + \text{年化利率} \times \frac{\text{期限周数}}{52}\right)
+% \]
+
+% 如果借款方现金充足，则系统自动扣款并转给出借方。
+
+% \subsection{违约和强制清算}
+
+% 如果借款方现金不足以偿还贷款，系统会强制卖出资产筹集现金。强制清算顺序为：
+
+% \begin{enumerate}
+%     \item 国债；
+%     \item 黄金；
+%     \item 股票。
+% \end{enumerate}
+
+% 强制清算会扣除交易手续费和额外罚金。如果强制清算后仍无法偿还全部金额，则该贷款被记为违约。
+
+% 违约会影响最终信用评分。
+
+% \section{评分机制}
+
+% 最终评分由多个维度组成。默认权重如下：
+
+% \begin{table}[h]
+% \centering
+% \begin{tabular}{lll}
+% \toprule
+% 指标 & 默认权重 & 说明 \\
+% \midrule
+% 收益率 & 50\% & 根据最终收益率相对排名计算 \\
+% 风险控制 & 20\% & 由最大回撤和周收益波动率计算 \\
+% 流动性管理 & 10\% & 根据现金不足次数和强制清算次数计算 \\
+% 信用记录 & 10\% & 根据违约次数计算 \\
+% 投资报告 & 10\% & 教师对每周报告评分 \\
+% \bottomrule
+% \end{tabular}
+% \caption{综合评分权重}
+% \end{table}
+
+% 综合评分为：
+
+% \[
+% \text{Score} =
+% \frac{
+% w_r S_r + w_{risk} S_{risk} + w_l S_l + w_c S_c + w_{rep} S_{rep}
+% }{
+% w_r + w_{risk} + w_l + w_c + w_{rep}
+% }
+% \]
+
+% 其中：
+
+% \begin{itemize}
+%     \item \(S_r\)：收益率得分；
+%     \item \(S_{risk}\)：风险控制得分；
+%     \item \(S_l\)：流动性得分；
+%     \item \(S_c\)：信用得分；
+%     \item \(S_{rep}\)：报告得分。
+% \end{itemize}
+
+% \section{排行榜}
+
+% 排行榜展示每组的：
+
+% \begin{itemize}
+%     \item 排名；
+%     \item 小组名称；
+%     \item 当前净资产；
+%     \item 累计收益率；
+%     \item 最大回撤；
+%     \item 周波动率；
+%     \item 违约次数；
+%     \item 强制清算次数；
+%     \item 综合评分。
+% \end{itemize}
+
+% 需要注意的是，系统默认按照最终净资产排序，但综合评分也会同时展示。教师可以根据课程目标决定最终评价方式。
+
+% \section{教学建议}
+
+% 为了提升课堂效果，建议教师采用如下流程：
+
+% \begin{enumerate}
+%     \item 第 0 周：介绍平台、规则和资产池；
+%     \item 第 1 周：学生完成第一轮投资组合构建；
+%     \item 每周课前：教师发布事件卡；
+%     \item 每周课中：小组讨论并提交交易订单；
+%     \item 每周课后：教师结算本周，公布排行榜；
+%     \item 每周结算后：学生提交投资报告；
+%     \item 最后一周：进行最终结算和策略展示。
+% \end{enumerate}
+
+% 建议学生每周报告中回答以下问题：
+
+% \begin{itemize}
+%     \item 本周市场发生了什么？
+%     \item 本组为什么买入或卖出这些资产？
+%     \item 当前组合最大的风险是什么？
+%     \item 是否使用了借贷？为什么？
+%     \item 下周计划如何调整？
+% \end{itemize}
+
+% \section{注意事项}
+
+% \begin{itemize}
+%     \item 本平台用于教学仿真，不构成任何真实投资建议；
+%     \item 默认价格可以由管理员手动输入、CSV 导入或随机生成；
+%     \item 如果使用真实市场数据，应注意数据授权和延迟问题；
+%     \item 在正式课堂使用前，建议先进行一次测试结算；
+%     \item 管理员应定期备份 \texttt{data/state.json} 文件。
+% \end{itemize}
+
+% \section{总结}
+
+% 本平台通过简单可控的规则模拟投资银行在市场中的投资、融资和风险管理行为。学生不仅需要追求收益，也需要控制仓位、保持流动性、管理信用风险，并通过报告解释自己的投资逻辑。
+
+% 该仿真适合用于金融市场、投资学、公司金融、风险管理和商业模拟类课程。
+
+% \end{document}
+\documentclass[12pt,a4paper]{ctexart}
+
+\usepackage{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+
+\geometry{left=2.5cm,right=2.5cm,top=2.4cm,bottom=2.4cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\today}
+\rhead{Market Simulation}
+\cfoot{\thepage}
+
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.4em}
+
+\title{\Huge 投资银行市场仿真平台\\[0.5em]
+\Large Market Simulation Platform}
+\author{Course Simulation Manual}
+\date{\today}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.5cm}
+    {\Huge\bfseries 投资银行市场仿真平台\par}
+    \vspace{0.5cm}
+    {\LARGE Market Simulation Platform\par}
+    \vspace{1.5cm}
+    {\Large 网站使用说明与仿真规则\par}
+    \vspace{2.5cm}
+    {\large Course Simulation Manual\par}
+    \vfill
+    % 如果有校徽或课程 logo，可取消下一行注释并替换图片文件名
+    % \includegraphics[width=0.25\textwidth]{logo.png}
+    \vfill
+    {\large \today\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{项目概述}
+
+本项目是一个面向课堂教学的投资银行市场仿真平台。每个学生小组被设定为一家投资银行或资产管理机构。每组拥有一笔初始资金，并在若干个交易周期内进行资产配置、股票投资、黄金投资、国债投资以及小组之间的同业拆借。
+
+平台的目标不是单纯模拟股票交易，而是通过接近真实市场的机制帮助学生理解以下内容：
+
+\begin{itemize}
+    \item 资产配置与投资组合管理；
+    \item 风险与收益之间的关系；
+    \item 现金流与流动性管理；
+    \item 借贷利率、信用风险和违约风险；
+    \item 市场波动对投资决策的影响；
+    \item 利率变动、久期与债券价格风险；
+    \item 金融资产会计分类（持有交易、持有待售、持有至到期）、公允价值计量与减值判断；
+    \item 贷款预期信用损失与信用风险会计处理；
+    \item 财务报表之间的勾稽关系；
+    \item 团队协作、投资报告与策略复盘。
+\end{itemize}
+
+本平台主要由以下文件构成：
+
+\begin{itemize}
+    \item \texttt{index.html}：前端页面，负责用户登录、交易、借贷、投资报告提交、会计结账、排行榜展示等功能；
+    \item \texttt{server.py}：后端服务器，负责账户管理、价格管理、交易撮合、借贷结算、会计分录生成、财务报表生成、评分计算和数据保存；
+    \item \texttt{render.yaml}：用于 Render 云平台部署的配置文件；
+    \item \texttt{data/market.db}：平台运行数据库（SQLite），保存小组、交易、贷款、拆借报价、投资报告、会计作业、事件冲击和评分等数据。
+\end{itemize}
+
+平台默认使用 SQLite 数据库保存数据。SQLite 是 Python 自带的，无需额外安装任何软件。数据库文件为 \texttt{data/market.db}，其中一条记录保存当前游戏状态，另一条记录保存“撤销结算”用的快照。
+
+存储方式可以通过环境变量切换，优先级如下：
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+设置 & 存储方式 & 说明 \\
+\midrule
+设置 \texttt{DATABASE\_URL} & PostgreSQL & 适合云平台，需要先安装 \texttt{psycopg} \\
+设置 \texttt{STORAGE=json} & JSON 文件 & 数据保存在 \texttt{data/state.json}，与旧版一致 \\
+默认（均不设置） & SQLite & 数据保存在 \texttt{data/market.db} \\
+\bottomrule
+\end{tabular}
+\caption{存储方式}
+\end{table}
+
+首次使用 SQLite 或 PostgreSQL 且数据库为空时，如果 \texttt{data/} 下存在旧的 \texttt{state.json}（以及 \texttt{undo.json}），系统会自动把它们导入数据库，旧数据不会丢失。导入是复制而不是移动，原来的 JSON 文件会保留，但此后不再更新。
+
+\section{运行环境与启动方式}
+
+\subsection{文件结构}
+
+建议将平台文件放在同一个文件夹下：
+
+\begin{verbatim}
+market_simulation/
+    index.html
+    server.py
+    render.yaml
+    main.tex
+    data/
+        market.db
+\end{verbatim}
+
+其中，\texttt{data/} 文件夹会在第一次运行时自动创建。该文件夹中保存运行数据（含管理员密码、小组口令和学生姓名），不建议上传到公开 GitHub 仓库。
+
+\subsection{运行方式}
+
+在终端进入项目目录后，执行：
+
+\begin{verbatim}
+python server.py
+\end{verbatim}
+
+如果希望指定端口，例如使用 8000 端口，可以执行：
+
+\begin{verbatim}
+python server.py 8000
+\end{verbatim}
+
+启动后，终端会显示类似信息：
+
+\begin{verbatim}
+Market Simulation 已启动
+  本机:   http://localhost:8000
+  局域网: http://192.168.x.x:8000  (学生用这个地址)
+  管理员密码: admin
+\end{verbatim}
+
+教师或管理员可以使用本机地址访问，学生可以使用局域网地址访问。
+
+启动日志中的“数据存储”一行会显示当前使用的存储方式和数据文件位置，例如 \texttt{SQLite /path/to/data/market.db}。
+
+\subsection{在本地服务器上长期运行}
+
+如果平台部署在一台固定的本地服务器（Linux）上，建议注册为 systemd 服务，实现开机自启和异常退出后自动重启。服务文件示例（\texttt{/etc/systemd/system/market-simulation.service}）：
+
+\begin{verbatim}
+[Unit]
+Description=Market Simulation
+After=network.target
+
+[Service]
+WorkingDirectory=/path/to/market_simulation
+Environment=PYTHONUNBUFFERED=1
+Environment=ADMIN_PASSWORD=自定义强密码
+ExecStart=/usr/bin/python3 server.py 8800
+Restart=on-failure
+User=运行用户名
+
+[Install]
+WantedBy=multi-user.target
+\end{verbatim}
+
+常用命令：
+
+\begin{verbatim}
+systemctl daemon-reload
+systemctl enable --now market-simulation   # 启动并设为开机自启
+systemctl restart market-simulation        # 修改代码或配置后重启
+journalctl -u market-simulation -f         # 查看日志
+\end{verbatim}
+
+端口号请选择一个未被占用的端口（可用 \texttt{ss -ltn} 查看）。学生通过 \texttt{http://服务器局域网地址:端口} 访问。
+
+\subsection{公开部署说明}
+
+如果希望让教师和学生通过公网访问平台，不能直接使用 GitHub Pages。原因是 GitHub Pages 只能托管静态网页，而本平台需要运行 \texttt{server.py} 后端程序来处理登录、交易、结算、贷款和会计作业等动态功能。
+
+推荐将项目部署到支持 Python Web 服务的平台，例如 Render。部署时启动命令为：
+
+\begin{verbatim}
+python server.py
+\end{verbatim}
+
+云平台通常会通过环境变量 \texttt{PORT} 指定服务端口，程序会自动读取该端口。
+
+正式部署时，建议在 Render 控制台设置管理员密码环境变量：
+
+\begin{verbatim}
+ADMIN_PASSWORD=自定义强密码
+\end{verbatim}
+
+不要在公开仓库中写入真实管理员密码。
+
+如果需要长期保存课堂数据，有两种办法：
+
+\begin{enumerate}
+    \item 使用持久化磁盘，并设置数据目录 \texttt{DATA\_DIR=/var/data}；
+    \item 使用 PostgreSQL，设置环境变量 \texttt{DATABASE\_URL}（不要写进仓库）。此时不再需要付费磁盘，但数据库本身的免费档通常有使用期限，长期使用请选付费档。
+\end{enumerate}
+
+否则在服务器重启、重新部署或免费实例休眠后，运行数据可能丢失。本程序只适合单实例运行，不要开多个实例，否则状态会互相覆盖。
+
+\section{用户角色}
+
+平台包含两类用户角色：
+
+\begin{enumerate}
+    \item 管理员或教师；
+    \item 小组成员。
+\end{enumerate}
+
+\subsection{管理员}
+
+管理员主要负责创建小组、设置规则、管理资产池、录入或拉取价格、发布事件卡和事件冲击、设置下单截止时间、进行每周结算、查看看板和排行榜、给投资报告评分以及管理会计作业。
+
+管理员默认密码为：
+
+\begin{verbatim}
+admin
+\end{verbatim}
+
+该密码可以在后台规则设置页面中修改。若平台部署在公网环境，建议使用环境变量 \texttt{ADMIN\_PASSWORD} 设置强密码。
+
+\subsection{小组成员}
+
+每个小组代表一家投资银行。学生通过小组口令和姓名登录。若平台规则允许自助加入，则学生第一次使用小组口令登录时，姓名会自动加入该小组成员名单。
+
+小组成员可以执行以下操作：
+
+\begin{itemize}
+    \item 查看本组资产负债情况；
+    \item 查看可投资资产和历史价格；
+    \item 提交买入或卖出订单；
+    \item 向其他小组发起借款或放款申请；
+    \item 接受或拒绝其他小组的借贷申请；
+    \item 提交每周投资报告；
+    \item 完成每周会计结账作业；
+    \item 预览系统生成的会计分录和财务报表；
+    \item 查看排行榜和本组表现。
+\end{itemize}
+
+\section{管理员使用说明}
+
+\subsection{管理员登录}
+
+进入网站后，在管理员登录区域输入管理员密码。默认密码为：
+
+\begin{verbatim}
+admin
+\end{verbatim}
+
+登录成功后，管理员可以看到以下功能页面：
+
+\begin{itemize}
+    \item 总览/结算；
+    \item 小组管理；
+    \item 资产与价格；
+    \item 规则设置；
+    \item 报告与事件；
+    \item 事件冲击；
+    \item 看板；
+    \item 会计作业；
+    \item 排行榜。
+\end{itemize}
+
+\subsection{创建小组}
+
+管理员可以在“小组管理”页面创建小组。平台支持两种方式：
+
+\begin{enumerate}
+    \item 批量创建小组；
+    \item 手动新增单个小组。
+\end{enumerate}
+
+批量创建时，系统会自动生成小组名称和随机小组口令。学生使用对应口令登录即可进入小组账户。
+
+每个小组包含以下信息：
+
+\begin{itemize}
+    \item 小组名称；
+    \item 小组登录口令；
+    \item 成员名单；
+    \item 初始现金；
+    \item 当前持仓；
+    \item 订单记录；
+    \item 借贷记录；
+    \item 投资报告；
+    \item 会计结账记录；
+    \item 历史净资产。
+\end{itemize}
+
+\subsection{小组成员管理}
+
+管理员可以编辑每个小组的成员名单。成员名单使用逗号分隔。例如：
+
+\begin{verbatim}
+Alice, Bob, Charlie
+\end{verbatim}
+
+若开启“允许学生自助加入小组”，则学生只要输入正确的小组口令，即可自动加入该小组。
+
+若关闭该功能，则只有成员名单中的学生可以登录对应小组。
+
+\subsection{资产与价格管理}
+
+管理员可以在“资产与价格”页面管理可交易资产和价格数据。
+
+平台默认包含以下类型资产：
+
+\begin{itemize}
+    \item 港股股票（20 只，分 5 个行业）；
+    \item 黄金；
+    \item 国债（4 个期限品种：3 个月、2 年、5 年、10 年）。
+\end{itemize}
+
+价格管理支持四种方式：
+
+\begin{enumerate}
+    \item 手动编辑某一周价格；
+    \item 导入 CSV 价格文件；
+    \item 自动拉取真实收盘价；
+    \item 生成演示用随机价格。
+\end{enumerate}
+
+国债价格不需要手工录入，由系统根据各品种的年化收益、久期和每周基准利率路径自动计算（详见“现金和国债规则”）。
+
+CSV 文件格式如下：
+
+\begin{verbatim}
+week,0700.HK,9988.HK,GOLD
+0,520,120,25000
+1,530,118,25200
+2,515,125,24950
+\end{verbatim}
+
+其中第一列为周次，后续列为资产代码。页面提供“下载 CSV 模板”按钮。
+
+\paragraph{自动拉取真实价格。}在“资产与价格”页填写\textbf{第 0 周对应的日期}，点击“拉取价格”。系统按每 7 天一周，取该日期当天（或之前最近一个交易日）的收盘价，需要十几秒。规则如下：
+
+\begin{itemize}
+    \item 只填入\textbf{已经过去}的周；未来的周要等日期到了再拉一次；
+    \item 已结算的周不会被改动；
+    \item 默认不覆盖已有价格，可勾选“覆盖已有价格”；
+    \item 黄金使用 COMEX 期货 \texttt{GC=F}（美元）乘以美元兑港币汇率换算；
+    \item 单个资产拉取失败不影响其他资产，页面会列出失败项。
+\end{itemize}
+
+数据来自 Yahoo Finance 的\textbf{非官方接口}，没有授权和稳定性保证，可能被限流或失效。正式上课前，建议教师提前拉取并检查价格，或直接用 CSV 导入，不要依赖课堂中的实时拉取。
+
+\paragraph{新增或修改资产。}在页面底部填写代码、名称、类型、行业和基准价后保存。新增国债品种时，还可以填写“债券年化收益”（如 0.04 表示 4\%）和“债券久期”（年）。资产列表中会显示每个债券的年化收益和久期。修改债券参数后，未结算各周的债券价格会自动重算，已结算周不变。
+
+学生只能看到已经结算周次的价格，因此管理员可以提前录入未来价格，不会直接泄露给学生。
+
+\subsection{发布事件卡}
+
+管理员可以在“报告与事件”页面发布每周事件卡。例如：
+
+\begin{itemize}
+    \item 美联储宣布加息 25 个基点；
+    \item 港股科技板块出现大幅波动；
+    \item 国际金价因避险情绪上升；
+    \item 中国内地出台消费刺激政策。
+\end{itemize}
+
+事件卡主要用于引导学生进行宏观分析和投资报告写作。事件卡本身不会自动改变价格；如果希望事件真正影响价格，请使用下面的“事件冲击”功能。
+
+\subsection{事件冲击}
+
+在“事件冲击”页面，管理员可以对某个\textbf{行业}、某个\textbf{资产类别}（股票、黄金、国债）或某个\textbf{单个资产}设置涨跌百分比。规则如下：
+
+\begin{itemize}
+    \item 冲击从指定周起\textbf{持续生效}，之后各周的价格都会按该比例偏移；
+    \item 多条冲击对同一资产叠加时按连乘计算；
+    \item 只能设置在当前周或之后，已结算周的冲击不能新增或删除；
+    \item 学生看到和交易所用的是含冲击的价格；管理员在价格页看到和编辑的是原始价格，二者分开管理，避免重复叠加。
+\end{itemize}
+
+建议把事件卡和事件冲击配合使用：先发布事件卡（如“央行意外加息”），再设置相应冲击（如科技行业 \(-8\%\)）。
+
+\subsection{下单截止时间}
+
+在“总览/结算”页，管理员可以设置本周下单截止时间，也可以点击“1 小时后截止”或“清除”。
+
+\begin{itemize}
+    \item 截止后，学生不能下单或撤单，学生页面会显示倒计时（按服务器时间校正，不受学生电脑时钟影响）；
+    \item 管理员在截止后仍可以结算；
+    \item 每次结算后，截止时间自动清空，需要为下一周重新设置。
+\end{itemize}
+
+\subsection{看板}
+
+“看板”页面每个小组占一行，帮助教师在结算前快速发现问题：
+
+\begin{itemize}
+    \item 本周有无待执行订单；
+    \item 本周投资报告、会计结账的提交状态；
+    \item 现金比例（低于下限标 ✗，距下限不到 2 个百分点标 !），取最近一次结算后的数据；
+    \item 待处理的贷款；
+    \item 本周到期的借款。
+\end{itemize}
+
+\subsection{会计作业管理}
+
+管理员可以在“会计作业”页面查看各小组每周会计结账的提交状态。系统会以表格形式展示每个小组每一周的状态，包括：
+
+\begin{itemize}
+    \item 未提交；
+    \item 已提交，待评分；
+    \item 已评分；
+    \item 已退回。
+\end{itemize}
+
+管理员点击某一小组某一周的单元格后，可以查看该组提交的会计判断，包括：
+
+\begin{itemize}
+    \item 投资分类选择；
+    \item 分类理由；
+    \item 减值或跌价准备判断；
+    \item 贷款预期信用损失判断；
+    \item 会计说明；
+    \item 系统自动生成的会计分录；
+    \item 资产负债表、利润表和其他综合收益表；
+    \item 系统提示和可能存在的问题。
+\end{itemize}
+
+教师可以输入分数和评语，也可以将作业退回修改。若某一周作业被退回，学生需要重新提交该周会计结账。
+
+由于后一周会计结账依赖前一周的期末账簿数据，如果学生已经提交了后一周作业，教师需要先退回后一周，才能退回前一周。
+
+\subsection{每周结算}
+
+管理员在“总览/结算”页面点击“结算本周”后，系统会执行以下流程：
+
+\begin{enumerate}
+    \item 检查当前周所有启用资产是否已有价格；
+    \item 保存一份结算前的快照，用于撤销；
+    \item 给各组现金账户计入现金利息；
+    \item 执行本周卖出订单；
+    \item 使本周未成交的拆借报价和未被接受的贷款申请过期；
+    \item 处理到期贷款还本付息，现金不足时强制清算；
+    \item 执行本周买入订单（不满足持仓限制的订单会被拒绝）；
+    \item 更新每组净资产、持仓、市值和收益率；
+    \item 清空下单截止时间，进入下一周；最后一周结算后游戏结束。
+\end{enumerate}
+
+如果结算后发现错误，管理员可以点击“撤销上次结算”，系统会恢复到上一次结算前的状态。只能撤销最近一次结算。“重置游戏”会清空所有交易、贷款和历史，保留小组与资产，请谨慎使用。
+
+\section{小组成员使用说明}
+
+\subsection{小组登录}
+
+学生在登录页面输入：
+
+\begin{itemize}
+    \item 小组口令；
+    \item 自己的姓名。
+\end{itemize}
+
+登录后即可进入本组账户。
+
+学生端包含以下页面：总览、交易、同业拆借、风险分析、投资报告、会计结账、排行榜。
+
+\subsection{总览页面}
+
+总览页面展示本组当前状态，包括：
+
+\begin{itemize}
+    \item 净资产；
+    \item 累计收益率；
+    \item 当前现金；
+    \item 应收贷款；
+    \item 应付贷款；
+    \item 资产配置比例；
+    \item 净资产走势图；
+    \item 当前持仓明细。
+\end{itemize}
+
+小组净资产的计算公式为：
+
+\[
+\text{净资产} = \text{现金} + \text{股票市值} + \text{黄金市值} + \text{国债市值} + \text{应收贷款} - \text{应付贷款}
+\]
+
+累计收益率为：
+
+\[
+\text{累计收益率} = \frac{\text{当前净资产}}{\text{初始净资产}} - 1
+\]
+
+\subsection{交易页面}
+
+小组可以在交易页面提交买入或卖出订单。平台采用每周一次结算的机制。
+
+学生在第 \(t\) 周提交订单后，订单不会立即成交，而是在管理员结算第 \(t\) 周时按照第 \(t\) 周价格成交。
+
+交易规则如下：
+
+\begin{itemize}
+    \item 支持买入和卖出；
+    \item 不允许卖空；
+    \item 卖出数量不能超过当前持仓；
+    \item 买入金额不能超过可用现金；
+    \item 每笔交易收取手续费；
+    \item 本周未结算前可以撤销待执行订单；
+    \item 如果管理员设置了下单截止时间，截止后不能下单或撤单，页面显示倒计时；
+    \item 如果启用了“未提交上周会计结账不能下单”，则小组必须先完成上一周会计作业，才能提交本周订单。
+\end{itemize}
+
+交易成本计算为：
+
+\[
+\text{买入成本} = \text{成交价格} \times \text{数量} + \text{手续费}
+\]
+
+\[
+\text{卖出收入} = \text{成交价格} \times \text{数量} - \text{手续费}
+\]
+
+手续费为：
+
+\[
+\text{手续费} = \text{成交金额} \times \text{交易费率}
+\]
+
+默认交易费率为 \(0.1\%\)。
+
+买入订单在结算时会检查持仓限制（见“投资限制规则”）。如果成交后违反限制，该订单会被拒绝并注明原因，当周不会重新成交，请下单时自行估算好比例。
+
+\subsection{同业拆借页面}
+
+小组之间可以通过两种方式借贷，借贷都需要双方确认后才会生效。
+
+\paragraph{方式一：向指定小组发起申请。}向某个小组发起借款或放款申请，对方接受后生效。
+
+\paragraph{方式二：拆借市场（报价）。}小组可以公开挂出“愿借出”或“想借入”的报价（金额、年化利率、期限），其他小组一键接受，也可以只接受一部分金额，接受后立即划款，接受时按原有额度规则校验。规则如下：
+
+\begin{itemize}
+    \item 每组同时最多挂出 10 条报价；
+    \item 报价在每周结算时自动失效；
+    \item 管理员可在“规则设置”中关闭拆借市场；
+    \item 期限必须是管理员设定的可选期限之一，且不能在游戏结束后到期。
+\end{itemize}
+
+借贷申请包含以下字段：
+
+\begin{itemize}
+    \item 借款方；
+    \item 出借方；
+    \item 本金；
+    \item 年化利率；
+    \item 期限；
+    \item 起始周；
+    \item 到期周。
+\end{itemize}
+
+利息计算公式为：
+
+\[
+\text{利息} = \text{本金} \times \text{年化利率} \times \frac{\text{期限周数}}{52}
+\]
+
+到期应还金额为：
+
+\[
+\text{到期应还金额} = \text{本金} + \text{利息}
+\]
+
+\subsection{投资报告页面}
+
+每组每周需要提交投资报告。建议内容包括：
+
+\begin{itemize}
+    \item 本周投资逻辑；
+    \item 宏观和行业判断；
+    \item 买入或卖出的原因；
+    \item 投资组合风险；
+    \item 下周投资计划。
+\end{itemize}
+
+教师可以在后台对报告进行评分，报告得分会计入最终综合评分。
+
+\subsection{风险分析页面}
+
+“风险分析”页面帮助学生检查自己组合的风险结构，包括：
+
+\begin{itemize}
+    \item \textbf{夏普比率}：按周收益率年化，至少需要 2 周数据，样本很少时仅供参考；
+    \item \textbf{行业集中度 HHI}：各行业占比的平方和，越高说明越集中；
+    \item \textbf{最大单只占比}；
+    \item \textbf{各资产盈亏贡献}（蓝色为盈利，红色为亏损）；
+    \item \textbf{行业分布}，并附数据表。
+\end{itemize}
+
+建议学生在每周投资报告的“投资组合风险”部分引用这些指标。
+
+\subsection{会计结账页面}
+
+当管理员完成某一周结算后，学生端会出现对应周次的会计结账作业。学生可以进入“会计结账”页面完成该周的会计处理。
+
+会计结账模块并不要求学生手工编制所有分录，而是要求学生进行关键会计判断。系统会根据学生的判断自动生成会计分录和报表。
+
+学生需要完成以下任务：
+
+\begin{enumerate}
+    \item \textbf{投资分类}：对新买入的资产选择会计分类（持有交易、持有待售或持有至到期等）；
+    \item \textbf{分类理由}：说明资产持有目的和分类依据；
+    \item \textbf{减值或跌价准备}：判断是否需要对相关资产计提减值或跌价准备；
+    \item \textbf{贷款预期信用损失}：作为出借方时，判断是否需要对未到期贷款计提预期信用损失；
+    \item \textbf{会计说明}：总结本周主要会计判断。
+\end{enumerate}
+
+学生可以点击“预览分录和报表”，查看系统自动生成的：
+
+\begin{itemize}
+    \item 会计分录；
+    \item 资产负债表；
+    \item 利润表；
+    \item 其他综合收益表；
+    \item 现金流量表（直接法，由分录中涉及现金的行自动归入经营、投资、筹资活动，并与现金变动核对）；
+    \item 系统提示和风险提醒。
+\end{itemize}
+
+确认后，学生点击“提交会计结账”。提交后，教师可以在管理员端查看并评分。
+
+会计结账需要按周顺序完成。例如，第 2 周会计结账依赖第 1 周的期末账簿数据。因此，如果第 1 周尚未完成，第 2 周不能提交。
+
+\section{仿真基础规则}
+
+\subsection{游戏周期}
+
+默认游戏周期为 8 周。管理员可以在规则设置中修改总周数。
+
+\subsection{初始资金}
+
+每个小组默认初始资金为：
+
+\[
+100,000,000 \text{ HKD}
+\]
+
+即港币一亿元。
+
+\subsection{计价货币}
+
+所有资产和账户均以港币计价。黄金也在系统内以港币每盎司价格表示。
+
+\subsection{默认资产池}
+
+平台默认资产池如下表所示。
+
+\begin{longtable}{llll}
+\toprule
+代码 & 名称 & 类型 & 行业 \\
+\midrule
+0005.HK & 汇丰控股 HSBC & 股票 & 金融 \\
+1299.HK & 友邦保险 AIA & 股票 & 金融 \\
+0388.HK & 香港交易所 HKEX & 股票 & 金融 \\
+2318.HK & 中国平安 Ping An & 股票 & 金融 \\
+0700.HK & 腾讯控股 Tencent & 股票 & 科技 \\
+9988.HK & 阿里巴巴 Alibaba & 股票 & 科技 \\
+3690.HK & 美团 Meituan & 股票 & 科技 \\
+1810.HK & 小米集团 Xiaomi & 股票 & 科技 \\
+9618.HK & 京东集团 JD & 股票 & 科技 \\
+9999.HK & 网易 NetEase & 股票 & 科技 \\
+0001.HK & 长和 CK Hutchison & 股票 & 地产公用 \\
+0002.HK & 中电控股 CLP & 股票 & 地产公用 \\
+0823.HK & 领展房产基金 Link REIT & 股票 & 地产公用 \\
+0016.HK & 新鸿基地产 SHKP & 股票 & 地产公用 \\
+1876.HK & 百威亚太 Budweiser APAC & 股票 & 消费医药 \\
+2269.HK & 药明生物 WuXi Bio & 股票 & 消费医药 \\
+2020.HK & 安踏体育 ANTA & 股票 & 消费医药 \\
+0291.HK & 华润啤酒 CR Beer & 股票 & 消费医药 \\
+0883.HK & 中国海洋石油 CNOOC & 股票 & 能源 \\
+0857.HK & 中国石油 PetroChina & 股票 & 能源 \\
+GOLD & 黄金 Gold & 黄金 & 商品 \\
+TBILL3M & 短期国库券 T-Bill 3个月 & 国债 & 固定收益 \\
+EFN2Y & 外汇基金债券 EFN 2年期 & 国债 & 固定收益 \\
+TBOND & 国债 T-Bond 5年期 & 国债 & 固定收益 \\
+GOV10Y & 长期国债 Gov Bond 10年期 & 国债 & 固定收益 \\
+\bottomrule
+\end{longtable}
+
+管理员可以新增、修改、启用或停用资产。
+
+\paragraph{说明。}股票价格默认为随机演示价格，仅用于课堂练习；使用真实价格请参见“资产与价格管理”。四个国债品种合计受“国债上限”约束。
+
+\section{投资限制规则}
+
+为避免小组进行过度投机，系统设置了投资限制。默认限制如下：
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+限制项目 & 默认值 & 说明 \\
+\midrule
+单只股票上限 & 30\% & 任意单只股票市值不得超过净资产的 30\% \\
+股票总仓位上限 & 80\% & 全部股票市值不得超过净资产的 80\% \\
+黄金上限 & 40\% & 黄金市值不得超过净资产的 40\% \\
+国债上限 & 70\% & 国债市值不得超过净资产的 70\% \\
+最低现金比例 & 5\% & 现金不得低于净资产的 5\% \\
+\bottomrule
+\end{tabular}
+\caption{默认投资限制}
+\end{table}
+
+如果订单执行后违反上述限制，系统会拒绝该订单。
+
+\section{现金和国债规则}
+
+\subsection{现金利息}
+
+未投资现金会获得现金利息。默认现金年化利率为：
+
+\[
+1\%
+\]
+
+每周现金利息为：
+
+\[
+\text{现金利息} = \text{现金余额} \times \frac{\text{现金年化利率}}{52}
+\]
+
+\subsection{国债收益与利率风险}
+
+平台提供 4 个期限的国债品种。期限越长，票息收益越高，但对利率变动也越敏感。默认参数如下：
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llll}
+\toprule
+代码 & 品种 & 年化收益 \(r\) & 久期 \(D\)（年） \\
+\midrule
+TBILL3M & 短期国库券 3 个月 & 2.5\% & 0.25 \\
+EFN2Y & 外汇基金债券 2 年 & 3.2\% & 1.9 \\
+TBOND & 国债 5 年 & 4.0\% & 4.5 \\
+GOV10Y & 长期国债 10 年 & 4.6\% & 8.0 \\
+\bottomrule
+\end{tabular}
+\caption{默认国债品种参数}
+\end{table}
+
+系统每周模拟一条基准利率路径（每周变动的标准差约 15 个基点）。第 \(t\) 周债券价格为：
+
+\[
+P_t = P_0 \left(1 + \frac{r}{52}\right)^t \times \left(1 - D \times \Delta y_t\right)
+\]
+
+其中 \(P_0\) 为初始价格，\(r\) 为年化收益率，\(D\) 为久期，\(\Delta y_t\) 为第 \(t\) 周相对基准的累计利率变动（如上升 1 个百分点记为 0.01）。第一项是票息累计，第二项反映市场利率变化：\textbf{利率上升，债券价格下降；利率下降，债券价格上升；久期越长，波动越大。}
+
+因此国债不再是“收益高于现金的无风险资产”。持有长期国债可以获得更高票息，但需要承担利率风险；持有短期国库券则更接近现金。学生在投资报告中应结合利率判断选择期限。
+
+管理员可以在“资产与价格”页修改各品种的年化收益和久期；“规则设置”中的“国债年化收益”仅作为未单独设置收益的债券的默认值。
+
+注意：为简化起见，平台中的债券\textbf{没有到期日和到期还本}，一局游戏最长约 8 周，持有期间只按票息累计和利率变动计价。
+
+\section{借贷规则}
+
+\subsection{借贷基本机制}
+
+小组可以互相借款或放款。借贷必须由一方发起，另一方接受后才生效。
+
+如果某个贷款申请在当周结算前没有被接受，则该申请会在结算时过期。
+
+\subsection{默认借贷参数}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+项目 & 默认值 & 说明 \\
+\midrule
+可选期限 & 1、2、4 周 & 管理员可修改 \\
+最低年化利率 & 1\% & 借贷利率下限 \\
+最高年化利率 & 20\% & 借贷利率上限 \\
+总负债上限 & 净资产 50\% & 借款方总负债限制 \\
+单一对手方上限 & 出借方净资产 20\% & 控制集中信用风险 \\
+总放贷上限 & 出借方净资产 50\% & 控制流动性风险 \\
+强制清算罚金 & 2\% & 现金不足时强制卖出资产的额外成本 \\
+\bottomrule
+\end{tabular}
+\caption{默认借贷规则}
+\end{table}
+
+\subsection{贷款生效}
+
+贷款被接受后，系统立即执行资金划转：
+
+\[
+\text{出借方现金} = \text{出借方现金} - \text{本金}
+\]
+
+\[
+\text{借款方现金} = \text{借款方现金} + \text{本金}
+\]
+
+贷款状态变为 active，并记录起始周和到期周。
+
+\subsection{贷款到期}
+
+贷款到期时，系统自动要求借款方还本付息：
+
+\[
+\text{应还金额} = \text{本金} \times \left(1 + \text{年化利率} \times \frac{\text{期限周数}}{52}\right)
+\]
+
+如果借款方现金充足，则系统自动扣款并转给出借方。
+
+\subsection{违约和强制清算}
+
+如果借款方现金不足以偿还贷款，系统会强制卖出资产筹集现金。强制清算顺序为：
+
+\begin{enumerate}
+    \item 国债；
+    \item 黄金；
+    \item 股票。
+\end{enumerate}
+
+强制清算会扣除交易手续费和额外罚金。如果强制清算后仍无法偿还全部金额，则该贷款被记为违约。
+
+违约会影响最终信用评分。
+
+\section{会计结账规则}
+
+\subsection{会计结账的教学目标}
+
+会计结账模块用于训练学生将投资交易、金融资产分类、贷款业务和财务报表联系起来。该模块强调会计判断，而不是机械记账。
+
+学生需要理解：
+
+\begin{itemize}
+    \item 不同金融资产分类会影响利润表和其他综合收益；
+    \item 交易费用在不同分类下处理方式不同；
+    \item 公允价值变动可能进入损益，也可能进入其他综合收益；
+    \item 某些资产需要考虑减值或跌价准备；
+    \item 贷款业务需要考虑利息确认和预期信用损失；
+    \item 会计口径下的账面权益可能与市场净资产存在差异。
+\end{itemize}
+
+\subsection{支持的会计分类}
+
+平台支持以下会计分类，并同时给出旧准则（如 IAS 39）的常用名称和新准则（IFRS 9 / HKFRS 9）的名称，方便对照：
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+分类 & 含义 & 常见适用资产 \\
+\midrule
+FVTPL（持有交易） & 公允价值计量，变动计入当期损益 & 交易性股票、黄金、债券 \\
+FVOCI（持有待售/可供出售） & 公允价值计量，变动计入其他综合收益（债券利息仍计入损益） & 非交易性权益工具、持有待售债券 \\
+AC（持有至到期） & 摊余成本计量，按票息确认利息，不确认市价波动 & 打算持有至到期的债券 \\
+INVENTORY & 存货，成本与可变现净值孰低 & 黄金作为存货持有时 \\
+\bottomrule
+\end{tabular}
+\caption{平台支持的会计分类}
+\end{table}
+
+系统会根据资产类型给出提示。例如，股票通常不适合分类为 AC，因为股票没有固定本金和利息现金流。分类不合适不会阻止提交，只在“系统提示”中警告，教师评分时参考。
+
+资产的分类在第一次买入时确定，之后该资产沿用原分类；平台暂不支持重分类。
+
+\subsection{FVTPL 处理}
+
+如果资产被分类为 FVTPL，则其公允价值变动计入当期损益。
+
+买入时，交易费用直接计入费用：
+
+\[
+\text{借：交易性金融资产}
+\]
+
+\[
+\text{借：交易费用}
+\]
+
+\[
+\text{贷：现金}
+\]
+
+期末公允价值变动计入：
+
+\[
+\text{公允价值变动损益}
+\]
+
+因此，FVTPL 资产的价格上涨或下跌会直接影响当期利润。
+
+\subsection{FVOCI 处理}
+
+如果资产被分类为 FVOCI，则其公允价值变动计入其他综合收益，而不是当期损益。
+
+买入时，交易费用计入资产成本。期末公允价值变动计入：
+
+\[
+\text{其他综合收益}
+\]
+
+当资产卖出时，系统会根据平台规则进行处置转出处理，把累计其他综合收益转入损益。
+
+\paragraph{债券的利息与价差分开。}对于分类为 FVOCI 或 FVTPL 的债券，每周按票息累计确认的部分作为\textbf{利息收入}计入损益；其余由市场利率变化造成的价差，FVOCI 计入其他综合收益，FVTPL 计入公允价值变动损益。
+
+\subsection{AC 处理}
+
+如果资产被分类为 AC，则按摊余成本计量。平台中主要适用于国债类资产。
+
+AC 资产（持有至到期）不根据市场价格确认公允价值变动，每周按债券的票息累计确认\textbf{利息收入}，同时增加资产账面价值（摊余成本）。
+
+由于利率变动造成的市价波动不入账，持有至到期债券的账面价值与市价会出现差额。系统会在“系统提示”中披露该差额，这也是会计口径权益与排行榜净资产不一致的主要原因，属于预期现象。
+
+\paragraph{提前出售的“污染”提示。}如果学生在到期前卖出了分类为 AC 的债券（强制清算除外），系统会提示：旧准则下，这会触发“污染”规则，其余持有至到期债券需要重分类为可供出售；新准则下，这说明业务模式不再是“持有以收取合同现金流”。学生应在会计说明中解释出售原因（如信用恶化、临近到期）。该提示不会自动扣分。
+
+如果学生将不适合的资产分类为 AC，系统同样会在会计预览中给出提示，教师评分时可以参考。
+
+\subsection{黄金作为存货}
+
+黄金既可以作为交易性金融资产，也可以在特定情境下作为存货处理。
+
+当黄金分类为 INVENTORY 时，系统采用成本与可变现净值孰低的思路。若期末市场价值低于账面成本，学生可以判断是否计提存货跌价准备。
+
+\subsection{减值与跌价准备}
+
+学生在每周结账时需要判断是否对持有资产计提减值或跌价准备。
+
+一般规则如下：
+
+\begin{itemize}
+    \item FVTPL 资产的价格下跌已经通过公允价值变动进入损益，通常不再单独计提减值；
+    \item FVOCI 资产可以考虑将累计损失转入损益；
+    \item AC 资产可以计提金融资产减值准备；
+    \item INVENTORY 可以计提存货跌价准备。
+\end{itemize}
+
+系统允许学生输入计提金额和理由，并在预览中生成相应会计分录。
+
+\subsection{贷款预期信用损失}
+
+如果某小组作为出借方拥有未到期贷款，则需要判断是否计提预期信用损失。
+
+学生可以根据以下因素判断信用风险：
+
+\begin{itemize}
+    \item 借款方净资产是否下降；
+    \item 借款方现金是否紧张；
+    \item 借款方是否发生强制清算；
+    \item 借款方是否已有违约记录；
+    \item 贷款金额是否较大；
+    \item 市场环境是否恶化。
+\end{itemize}
+
+若学生认为信用风险上升，可以输入预期信用损失金额。系统会生成信用减值损失和贷款损失准备。
+
+\subsection{系统自动生成的报表}
+
+学生提交会计结账前，可以预览系统自动生成的报表，包括：
+
+\begin{itemize}
+    \item 资产负债表；
+    \item 利润表；
+    \item 其他综合收益表；
+    \item 现金流量表（直接法）；
+    \item 会计口径权益与市场净资产的对账信息。
+\end{itemize}
+
+需要注意的是，平台排行榜中的净资产按照市场价值计算，而会计报表中的账面权益可能根据不同会计分类采用不同计量基础。因此，二者之间可能存在差异。该差异本身也是教学讨论的重要内容。
+
+\subsection{会计结账提交与退回}
+
+会计结账按周提交。学生提交后，教师可以评分或退回。
+
+如果教师退回某周作业，学生需要修改并重新提交。若后一周作业已经提交，则由于后一周依赖前一周期末账簿，教师需要先退回后一周，再退回前一周。
+
+\subsection{未提交会计作业限制交易}
+
+管理员可以在“规则设置”中启用“未提交上周会计结账不能下单”。启用后，如果某组没有完成上一周会计结账，则不能提交本周交易订单。
+
+该规则可用于强化学生及时完成会计任务。
+
+\section{评分机制}
+
+最终评分由多个维度组成。默认权重如下：
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+指标 & 默认权重 & 说明 \\
+\midrule
+收益率 & 30\% & 根据最终收益率相对排名计算 \\
+风险控制 & 15\% & 由最大回撤和周收益波动率计算 \\
+流动性管理 & 10\% & 根据现金不足次数和强制清算次数计算 \\
+信用记录 & 10\% & 根据违约次数计算 \\
+投资报告 & 10\% & 教师对每周投资报告评分 \\
+会计作业 & 25\% & 教师对每周会计结账作业评分 \\
+\bottomrule
+\end{tabular}
+\caption{综合评分默认权重}
+\end{table}
+
+综合评分为：
+
+\[
+\text{Score} =
+\frac{
+w_r S_r + w_{risk} S_{risk} + w_l S_l + w_c S_c + w_{rep} S_{rep} + w_{acc} S_{acc}
+}{
+w_r + w_{risk} + w_l + w_c + w_{rep} + w_{acc}
+}
+\]
+
+其中：
+
+\begin{itemize}
+    \item \(S_r\)：收益率得分；
+    \item \(S_{risk}\)：风险控制得分；
+    \item \(S_l\)：流动性得分；
+    \item \(S_c\)：信用得分；
+    \item \(S_{rep}\)：投资报告得分；
+    \item \(S_{acc}\)：会计作业得分。
+\end{itemize}
+
+管理员可以在“规则设置”中调整各项权重。如果关闭会计结账功能，则综合评分中不计入会计作业得分。
+
+\subsection{收益率得分}
+
+收益率得分根据各小组累计收益率的相对高低进行线性映射。收益率最高的小组得分较高，收益率最低的小组得分较低。
+
+累计收益率为：
+
+\[
+\text{累计收益率} = \frac{\text{当前净资产}}{\text{初始净资产}} - 1
+\]
+
+\subsection{风险控制得分}
+
+风险控制得分由最大回撤和周收益波动率共同决定。
+
+最大回撤衡量组合从历史最高净资产下跌的最大幅度：
+
+\[
+\text{最大回撤} =
+\max \left(
+\frac{\text{历史峰值净资产} - \text{当前净资产}}
+{\text{历史峰值净资产}}
+\right)
+\]
+
+周收益波动率衡量每周收益率的稳定程度。波动越大，风险控制得分越低。
+
+\subsection{流动性得分}
+
+流动性得分主要反映小组是否保持足够现金，以及是否发生强制清算。若小组多次低于最低现金比例，或因现金不足被迫卖出资产，则流动性得分会下降。
+
+\subsection{信用得分}
+
+信用得分主要根据贷款违约情况计算。若小组到期无法偿还贷款并发生违约，则信用得分会显著下降。
+
+\subsection{投资报告得分}
+
+教师可以对各组每周提交的投资报告进行评分。报告评分会进入综合评分。
+
+评分时可以参考：
+
+\begin{itemize}
+    \item 投资逻辑是否清晰；
+    \item 是否结合市场事件和价格变化；
+    \item 是否解释买卖原因；
+    \item 是否识别组合风险；
+    \item 是否提出合理的下周计划。
+\end{itemize}
+
+\subsection{会计作业得分}
+
+教师可以对各组每周提交的会计结账作业进行评分。会计作业评分会进入综合评分。
+
+评分时可以参考：
+
+\begin{itemize}
+    \item 金融资产分类是否合理；
+    \item 分类理由是否充分；
+    \item 减值或跌价准备判断是否有依据；
+    \item 贷款预期信用损失判断是否合理；
+    \item 是否能够理解系统生成的会计分录和报表；
+    \item 会计说明是否清晰完整。
+\end{itemize}
+
+\section{排行榜}
+
+排行榜展示每组的：
+
+\begin{itemize}
+    \item 排名；
+    \item 小组名称；
+    \item 当前净资产；
+    \item 累计收益率；
+    \item 最大回撤；
+    \item 周波动率；
+    \item 违约次数；
+    \item 强制清算次数；
+    \item 会计作业得分；
+    \item 综合评分。
+\end{itemize}
+
+需要注意的是，系统默认按照最终净资产排序，但综合评分也会同时展示。教师可以根据课程目标决定最终评价方式。
+
+\section{教学建议}
+
+为了提升课堂效果，建议教师采用如下流程：
+
+\begin{enumerate}
+    \item 第 0 周：介绍平台、规则、资产池和会计结账要求；
+    \item 第 1 周：学生完成第一轮投资组合构建；
+    \item 每周课前：教师发布事件卡和事件冲击，并设置本周下单截止时间；
+    \item 每周课中：小组讨论并提交交易订单；
+    \item 每周课后：教师在“看板”检查各组状态，然后结算本周，公布排行榜；
+    \item 每周结算后：学生提交投资报告；
+    \item 每周结算后：学生完成本周会计结账作业；
+    \item 下一周课前或课中：教师对投资报告和会计作业评分；
+    \item 最后一周：进行最终结算、会计复盘和策略展示。
+\end{enumerate}
+
+建议学生每周报告中回答以下问题：
+
+\begin{itemize}
+    \item 本周市场发生了什么？
+    \item 本组为什么买入或卖出这些资产？
+    \item 当前组合最大的风险是什么（可引用“风险分析”页的指标）？
+    \item 本周利率和事件冲击如何影响了不同期限的国债？
+    \item 是否使用了借贷？为什么？
+    \item 下周计划如何调整？
+\end{itemize}
+
+建议学生每周会计结账时思考以下问题：
+
+\begin{itemize}
+    \item 本周新买入的资产应分类为 FVTPL（持有交易）、FVOCI（持有待售）、AC（持有至到期）还是存货？
+    \item 如果把债券归为持有至到期，是否真的打算持有到期？提前出售会带来什么后果？
+    \item 该分类是否与小组投资意图一致？
+    \item 本周是否存在未实现损失？
+    \item 是否需要计提减值或跌价准备？
+    \item 如果本组有放款，对手方信用风险是否上升？
+    \item 会计报表中的账面权益与排行榜净资产为什么可能不同？
+\end{itemize}
+
+\section{注意事项}
+
+\begin{itemize}
+    \item 本平台用于教学仿真，不构成任何真实投资建议；
+    \item 默认价格可以由管理员手动输入、CSV 导入或随机生成；
+    \item 如果使用真实市场数据，应注意数据授权和延迟问题；自动拉取使用的是非官方接口，不保证稳定，课前请提前拉取并核对；
+    \item 默认的管理员密码 \texttt{admin} 仅适合测试，正式使用前请修改；
+    \item 在正式课堂使用前，建议先进行一次测试结算；
+    \item 在启用会计结账功能前，建议教师先演示一次完整的交易、结算和会计提交流程；
+    \item 管理员应定期备份数据库：SQLite 可用 \texttt{sqlite3 data/market.db ".backup backup.db"}，PostgreSQL 可用 \texttt{pg\_dump}，若使用 JSON 存储则备份 \texttt{data/state.json}；
+    \item 不建议将 \texttt{data/} 文件夹上传至公开 GitHub 仓库，因为其中可能包含学生姓名、小组口令、交易记录、会计作业和教师评分；
+    \item 如果部署到云平台，建议设置强管理员密码，并使用持久化磁盘或 PostgreSQL 保存运行数据；
+    \item 本程序只适合单实例运行；
+    \item 登录有简单限流（同一 IP 5 分钟内失败 8 次会被暂时拦截），但没有为大规模公网使用做安全加固，建议仅在课程期间开放；
+    \item 数据库连接串等凭据不要写进代码或仓库。
+\end{itemize}
+
+\section{总结}
+
+本平台通过简单可控的规则模拟投资银行在市场中的投资、融资、风险管理和会计处理行为。学生不仅需要追求收益，也需要控制仓位、保持流动性、管理信用风险，并通过投资报告解释自己的投资逻辑。
+
+新增的会计结账模块使学生能够进一步理解金融资产分类、公允价值变动、减值判断、贷款信用损失和财务报表之间的关系。通过交易决策与会计后果的结合，学生可以更完整地理解金融机构经营活动对资产负债表、利润表和综合收益的影响。
+
+该仿真适合用于金融市场、投资学、公司金融、风险管理、财务会计、金融会计和商业模拟类课程。
+
+\end{document}
