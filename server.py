@@ -1725,7 +1725,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def client_ip(self):
-        fwd = self.headers.get("X-Forwarded-For", "")  # 部署在 Render 等反向代理后面时取真实 IP
+        fwd = self.headers.get("X-Forwarded-For", "")  # 位于反向代理后面时取真实 IP
         return fwd.split(",")[0].strip() if fwd else self.client_address[0]
 
     def session(self):

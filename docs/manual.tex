@@ -750,7 +750,6 @@
 \begin{itemize}
     \item \texttt{index.html}：前端页面，负责用户登录、交易、借贷、投资报告提交、会计结账、排行榜展示等功能；
     \item \texttt{server.py}：后端服务器，负责账户管理、价格管理、交易撮合、借贷结算、会计分录生成、财务报表生成、评分计算和数据保存；
-    \item \texttt{render.yaml}：用于 Render 云平台部署的配置文件；
     \item \texttt{data/market.db}：平台运行数据库（SQLite），保存小组、交易、贷款、拆借报价、投资报告、会计作业、事件冲击和评分等数据。
 \end{itemize}
 
@@ -764,7 +763,7 @@
 \toprule
 设置 & 存储方式 & 说明 \\
 \midrule
-设置 \texttt{DATABASE\_URL} & PostgreSQL & 适合云平台，需要先安装 \texttt{psycopg} \\
+设置 \texttt{DATABASE\_URL} & PostgreSQL & 可选，需要先安装 \texttt{psycopg} \\
 设置 \texttt{STORAGE=json} & JSON 文件 & 数据保存在 \texttt{data/state.json}，与旧版一致 \\
 默认（均不设置） & SQLite & 数据保存在 \texttt{data/market.db} \\
 \bottomrule
@@ -784,7 +783,8 @@
 market_simulation/
     index.html
     server.py
-    render.yaml
+    start.bat
+    start.sh
     main.tex
     data/
         market.db
@@ -850,35 +850,7 @@ journalctl -u market-simulation -f         # 查看日志
 \end{verbatim}
 
 端口号请选择一个未被占用的端口（可用 \texttt{ss -ltn} 查看）。学生通过 \texttt{http://服务器局域网地址:端口} 访问。
-
-\subsection{公开部署说明}
-
-如果希望让教师和学生通过公网访问平台，不能直接使用 GitHub Pages。原因是 GitHub Pages 只能托管静态网页，而本平台需要运行 \texttt{server.py} 后端程序来处理登录、交易、结算、贷款和会计作业等动态功能。
-
-推荐将项目部署到支持 Python Web 服务的平台，例如 Render。部署时启动命令为：
-
-\begin{verbatim}
-python server.py
-\end{verbatim}
-
-云平台通常会通过环境变量 \texttt{PORT} 指定服务端口，程序会自动读取该端口。
-
-正式部署时，建议在 Render 控制台设置管理员密码环境变量：
-
-\begin{verbatim}
-ADMIN_PASSWORD=自定义强密码
-\end{verbatim}
-
-不要在公开仓库中写入真实管理员密码。
-
-如果需要长期保存课堂数据，有两种办法：
-
-\begin{enumerate}
-    \item 使用持久化磁盘，并设置数据目录 \texttt{DATA\_DIR=/var/data}；
-    \item 使用 PostgreSQL，设置环境变量 \texttt{DATABASE\_URL}（不要写进仓库）。此时不再需要付费磁盘，但数据库本身的免费档通常有使用期限，长期使用请选付费档。
-\end{enumerate}
-
-否则在服务器重启、重新部署或免费实例休眠后，运行数据可能丢失。本程序只适合单实例运行，不要开多个实例，否则状态会互相覆盖。
+本程序只适合单实例运行，不要同时启动多个实例，否则状态会互相覆盖。
 
 \section{用户角色}
 
@@ -899,7 +871,7 @@ ADMIN_PASSWORD=自定义强密码
 admin
 \end{verbatim}
 
-该密码可以在后台规则设置页面中修改。若平台部署在公网环境，建议使用环境变量 \texttt{ADMIN\_PASSWORD} 设置强密码。
+该密码可以在后台规则设置页面中修改。若平台对外开放访问，建议使用环境变量 \texttt{ADMIN\_PASSWORD} 设置强密码。
 
 \subsection{小组成员}
 
@@ -1834,7 +1806,7 @@ w_r + w_{risk} + w_l + w_c + w_{rep} + w_{acc}
     \item 在启用会计结账功能前，建议教师先演示一次完整的交易、结算和会计提交流程；
     \item 管理员应定期备份数据库：SQLite 可用 \texttt{sqlite3 data/market.db ".backup backup.db"}，PostgreSQL 可用 \texttt{pg\_dump}，若使用 JSON 存储则备份 \texttt{data/state.json}；
     \item 不建议将 \texttt{data/} 文件夹上传至公开 GitHub 仓库，因为其中可能包含学生姓名、小组口令、交易记录、会计作业和教师评分；
-    \item 如果部署到云平台，建议设置强管理员密码，并使用持久化磁盘或 PostgreSQL 保存运行数据；
+    \item 正式使用前请修改默认管理员密码，并定期备份 \texttt{data/} 文件夹；
     \item 本程序只适合单实例运行；
     \item 登录有简单限流（同一 IP 5 分钟内失败 8 次会被暂时拦截），但没有为大规模公网使用做安全加固，建议仅在课程期间开放；
     \item 数据库连接串等凭据不要写进代码或仓库。
